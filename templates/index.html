@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VisionGuard AI — Surveillance & Attendance</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+    <aside>
+        <div>
+            <div style="display:flex; align-items:center; gap:10px; margin-bottom:28px;">
+                <span style="width:10px; height:10px; border-radius:50%; background:#34d399; display:inline-block;"></span>
+                <h1>VisionGuard AI</h1>
+            </div>
+
+            <nav>
+                <button onclick="switchTab('logs')" id="btn-logs" class="nav-btn bg-blue-600">
+                    📊 Live Logs & Guests
+                </button>
+                <button onclick="switchTab('cameras')" id="btn-cameras" class="nav-btn">
+                    📹 Cameras (RTSP / Webcam)
+                </button>
+                <button onclick="switchTab('register')" id="btn-register" class="nav-btn">
+                    👤 Face Registration
+                </button>
+                <button onclick="switchTab('users')" id="btn-users" class="nav-btn">
+                    🗂️ Registered Staff
+                </button>
+            </nav>
+        </div>
+
+        <div style="border-top:1px solid #1e293b; padding-top:16px;">
+            <button onclick="clearRedisCache()">🧹 Clear Redis Cache</button>
+            <p id="cache-status" style="text-align:center; margin-top:8px; color:#34d399; font-size:12px;"></p>
+        </div>
+    </aside>
+
+    <main>
+
+        <!-- TAB 1: LIVE LOGS & GUESTS -->
+        <section id="tab-logs" class="tab-section">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <div>
+                    <h2>Surveillance Activity Logs</h2>
+                    <p>Auto-refreshes every 5 seconds</p>
+                </div>
+                <button onclick="loadLogs()">🔄 Refresh Now</button>
+            </div>
+
+            <div class="grid">
+                <div>
+                    <p>Registered Staff</p>
+                    <div id="stat-users">0</div>
+                </div>
+                <div>
+                    <p>Active Cameras</p>
+                    <div id="stat-cams">0</div>
+                </div>
+                <div>
+                    <p>Recent Guest Entries</p>
+                    <div id="stat-guests">0</div>
+                </div>
+            </div>
+
+            <div class="bg-slate-900">
+                <h3 style="color:#34d399; margin-bottom:10px;">✅ Employee Check-In / Check-Out Logs</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Emp ID</th>
+                            <th>Name</th>
+                            <th>Department</th>
+                            <th>Event</th>
+                            <th>Camera</th>
+                            <th>Confidence</th>
+                            <th>Time</th>
+                        </tr>
+                    </thead>
+                    <tbody id="attendance-tbody"></tbody>
+                </table>
+            </div>
+
+            <div class="bg-slate-900">
+                <h3 style="color:#fbbf24; margin-bottom:10px;">🕵️ Unknown Guest / Visitor Entries</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Snapshot</th>
+                            <th>Guest Code</th>
+                            <th>Direction</th>
+                            <th>Camera</th>
+                            <th>Time</th>
+                        </tr>
+                    </thead>
+                    <tbody id="guest-tbody"></tbody>
+                </table>
+            </div>
+
+        </section>
+
+        <!-- TAB 2: CAMERAS MANAGEMENT -->
+        <section id="tab-cameras" class="tab-section hidden">
+            <h2>Camera Management (Webcam & RTSP / IP Stream)</h2>
+            <p style="margin-bottom:20px;">Add USB webcam index (0, 1) or IP camera stream URL</p>
+
+            <div class="bg-slate-900">
+                <h3 style="color:#38bdf8; margin-bottom:14px;">+ Add New Camera Source</h3>
+                <form id="camForm">
+                    <div>
+                        <label>Camera Name</label>
+                        <input type="text" name="camera_name" placeholder="e.g. Gate_Entry_Cam" required>
+                    </div>
+                    <div>
+                        <label>Camera Type</label>
+                        <select name="camera_type" id="camTypeSelect" onchange="toggleSourcePlaceholder()">
+                            <option value="RTSP">RTSP / IP Webcam URL</option>
+                            <option value="WEBCAM">USB / Laptop Webcam</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>Gate Direction (Role)</label>
+                        <select name="role">
+                            <option value="IN">ENTRY GATE (Check-IN)</option>
+                            <option value="OUT">EXIT GATE (Check-OUT)</option>
+                            <option value="BOTH">BOTH (Auto Entry/Exit)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>Stream URL or Device Index</label>
+                        <input type="text" name="source_url" id="sourceUrlInput" placeholder="http://192.168.18" required>
+                    </div>
+                    <div>
+                        <button type="submit">Save & Start Camera Stream</button>
+                        <span id="camMsg" style="margin-left:12px; font-size:13px;"></span>
+                    </div>
+                </form>
+            </div>
+
+            <div class="bg-slate-900">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Type</th>
+                            <th>Role</th>
+                            <th>Source</th>
+                            <th>Live Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="cameras-tbody"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- TAB 3: FACE REGISTRATION -->
+        <section id="tab-register" class="tab-section hidden">
+            <h2>Register New Employee</h2>
+            <p style="margin-bottom:20px;">Upload 3 to 4 clear, front-facing photos of the same person.</p>
+
+            <div class="bg-slate-900">
+                <form id="regForm">
+                    <div>
+                        <label>Employee Code</label>
+                        <input type="text" name="employee_code" placeholder="EMP-101" required>
+                    </div>
+                    <div>
+                        <label>Full Name</label>
+                        <input type="text" name="full_name" placeholder="Muhammad Bilal" required>
+                    </div>
+                    <div>
+                        <label>Department</label>
+                        <input type="text" name="department" placeholder="AI Engineering">
+                    </div>
+                    <div>
+                        <label>Select 3 or 4 Clear Photos (Same Person)</label>
+                        <input type="file" name="files" id="photoInput" accept="image/jpeg,image/png" multiple required onchange="previewPhotos(event)">
+                    </div>
+                    <div id="previewContainer"></div>
+                    <button type="submit" style="background:#10b981;">Validate & Register Face</button>
+                </form>
+                <div id="regMsg" class="hidden" style="margin-top:14px; padding:12px; border-radius:8px; font-size:13px;"></div>
+            </div>
+        </section>
+
+        <!-- TAB 4: REGISTERED USERS -->
+        <section id="tab-users" class="tab-section hidden">
+            <h2>Registered Employees (MySQL + FAISS)</h2>
+            <div class="bg-slate-900" style="margin-top:16px;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>DB ID</th>
+                            <th>Employee Code</th>
+                            <th>Full Name</th>
+                        </tr>
+                    </thead>
+                    <tbody id="users-tbody"></tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>
